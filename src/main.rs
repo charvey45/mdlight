@@ -118,6 +118,7 @@ struct MdLightApp {
     preview_cache_text: String,
     preview_cache_dialect: MarkdownDialect,
     preview_cache_items: Vec<PreviewItem>,
+    window_title_cache: String,
 }
 
 impl MdLightApp {
@@ -134,6 +135,7 @@ impl MdLightApp {
             preview_cache_text: String::new(),
             preview_cache_dialect: MarkdownDialect::default(),
             preview_cache_items: Vec::new(),
+            window_title_cache: String::new(),
         };
 
         if let Some(path) = open_path {
@@ -240,7 +242,11 @@ impl MdLightApp {
 
 impl App for MdLightApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut Frame) {
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(self.window_title()));
+        let current_title = self.window_title();
+        if current_title != self.window_title_cache {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(current_title.clone()));
+            self.window_title_cache = current_title;
+        }
 
         if ctx.input(|i| i.key_pressed(egui::Key::S) && i.modifiers.command) {
             self.save_current();
