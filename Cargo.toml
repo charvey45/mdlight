@@ -1,0 +1,10 @@
+[package]
+name = "mdlight"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+eframe = "0.33"
+rfd = "0.15"
+once_cell = "1.21"
+syntect = "5"
