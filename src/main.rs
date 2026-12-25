@@ -33,7 +33,7 @@ enum PreviewItem {
     Quote(String),
     ListItem { checked: Option<bool>, text: String },
     Table(MarkdownTable),
-    CodeBlock { lang: String, code: String },
+    CodeBlock { lines: Vec<LayoutJob> },
     Blank,
 }
 
@@ -641,10 +641,10 @@ fn build_preview_items(text: &str, dialect: MarkdownDialect) -> Vec<PreviewItem>
 
         if trimmed.starts_with("```") {
             if in_code {
+                let code = code_lines.join("
+");
                 items.push(PreviewItem::CodeBlock {
-                    lang: code_lang.clone(),
-                    code: code_lines.join("
-"),
+                    lines: highlight_code_block(&code_lang, &code),
                 });
                 code_lines.clear();
                 code_lang.clear();
@@ -715,10 +715,10 @@ fn build_preview_items(text: &str, dialect: MarkdownDialect) -> Vec<PreviewItem>
     }
 
     if in_code {
+        let code = code_lines.join("
+");
         items.push(PreviewItem::CodeBlock {
-            lang: code_lang,
-            code: code_lines.join("
-"),
+            lines: highlight_code_block(&code_lang, &code),
         });
     }
 
@@ -770,8 +770,8 @@ fn render_preview_items(ui: &mut Ui, items: &[PreviewItem]) {
                 render_table(ui, table, table_index);
                 table_index += 1;
             }
-            PreviewItem::CodeBlock { lang, code } => {
-                render_code_block(ui, code, lang);
+            PreviewItem::CodeBlock { lines } => {
+                render_highlighted_code_block(ui, lines);
             }
         }
     }
@@ -781,6 +781,47 @@ fn render_preview_items(ui: &mut Ui, items: &[PreviewItem]) {
             ui.scroll_to_rect(*rect, Some(egui::Align::Center));
         }
     }
+}
+
+fn highlight_code_block(lang: &str, code: &str) -> Vec<LayoutJob> {
+    let syntax = SYNTAX_SET
+        .find_syntax_by_token(lang)
+        .or_else(|| SYNTAX_SET.find_syntax_by_extension(lang))
+        .unwrap_or_else(|| SYNTAX_SET.find_syntax_plain_text());
+    let mut highlighter = HighlightLines::new(syntax, theme());
+    let mut out = Vec::new();
+
+    for line in LinesWithEndings::from(code) {
+        let ranges = highlighter
+            .highlight_line(line, &SYNTAX_SET)
+            .unwrap_or_else(|_| vec![(Style::default(), line)]);
+
+        let mut job = LayoutJob::default();
+        job.wrap.max_width = f32::INFINITY;
+        for (style, text) in ranges {
+            job.append(
+                text,
+                0.0,
+                TextFormat {
+                    font_id: FontId::monospace(13.0),
+                    color: syntect_style_to_color(style),
+                    ..Default::default()
+                },
+            );
+        }
+        out.push(job);
+    }
+
+    out
+}
+
+fn render_highlighted_code_block(ui: &mut Ui, lines: &[LayoutJob]) {
+    ui.group(|ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        for job in lines {
+            ui.add(Label::new(job.clone()));
+        }
+    });
 }
 
 fn heading(line: &str) -> Option<(usize, &str)> {
